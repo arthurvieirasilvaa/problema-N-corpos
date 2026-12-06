@@ -1,5 +1,86 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
+
+#define G 1.0
+
+typedef struct {
+    double mass;
+    double pos_x;
+    double pos_y;
+    double vel_x;
+    double vel_y;
+}Body;
+
+void calculate_forces(int n, Body *bodies, double *fx, double *fy) {
+    for(int i = 0; i < n; i++) {
+        fx[i] = 0.0;
+        fy[i] = 0.0;
+
+        for(int j = 0; j < n; j++) {
+            // Verifica se os corpos são diferentes:
+            if(i != j) {
+                double dx = bodies[j].pos_x - bodies[i].pos_x;
+                double dy = bodies[j].pos_y - bodies[i].pos_y;
+                
+                double r = sqrt((dx * dx) + (dy * dy));
+                
+                double f = (G * bodies[i].mass * bodies[j].mass) / (r * r);
+                fx[i] += f * (dx / r);
+                fy[i] += f * (dy / r);
+            }
+        }
+    }
+}
+
+void update_velocities(int n, Body *bodies, double *fx, double *fy, double dt) {
+    for(int i = 0; i < n; i++) {
+        double ax = fx[i] / bodies[i].mass;
+        double ay = fy[i] / bodies[i].mass;
+
+        bodies[i].vel_x += ax * dt;
+        bodies[i].vel_y += ay * dt;
+    }
+}
+
+void update_positions(int n, Body *bodies, double dt) {
+    for(int i = 0; i < n; i++) {
+        bodies[i].pos_x += bodies[i].vel_x * dt;
+        bodies[i].pos_y += bodies[i].vel_y * dt;
+    }
+}
+
+void n_body_problem(int n, int n_steps, int dt, Body *bodies) {
+    double *fx = (double*) malloc(n * sizeof(double));
+    double *fy = (double*) malloc(n * sizeof(double));
+
+    // Verifica se a memória foi alocada corretamente:
+    if(fx == NULL || fy == NULL) {
+        printf("A memória não foi alocada corretamente!\n");
+        free(fx);
+        free(fy);
+        exit(1);
+    }
+
+    for(int i = 0; i < n_steps; i++) {
+        calculate_forces(n, bodies, fx, fy);
+        update_velocities(n, bodies, fx, fy, dt);
+        update_positions(n, bodies, dt);
+    }
+
+    free(fx);
+    free(fy);
+}
+
+void save_output(FILE *output, int n, int n_steps, double dt, Body *bodies) {
+    fprintf(output, "%d\n", n);
+    fprintf(output, "%d\n", n_steps);
+    fprintf(output, "%lf\n", dt);
+    
+    for(int i = 0; i < n; i++) {
+        fprintf(output, "%lf %lf %lf %lf %lf\n", bodies[i].mass, bodies[i].pos_x, bodies[i].pos_y, bodies[i].vel_x, bodies[i].vel_y);
+    }
+}
 
 int main(int argc, char *argv[]) {
     // Verifica se os argumentos são válidos:
@@ -19,27 +100,20 @@ int main(int argc, char *argv[]) {
     }
 
     // Lendo os dados do arquivo de entrada:
-    int n, n_steps, dt;
+    int n, n_steps;
+    double dt;
 
     // Verifica se os parâmetros da simulação são válidos:
-    if(fscanf(input, "%d", &n) != 1 || fscanf(input, "%d", &n_steps) != 1 || fscanf(input, "%d", &dt) != 1) {
+    if(fscanf(input, "%d", &n) != 1 || fscanf(input, "%d", &n_steps) != 1 || fscanf(input, "%lf", &dt) != 1) {
         printf("Os parâmetros da simulação são inválidos!\n");
         fclose(input);
         exit(1);
     }
 
-    printf("%d\n", n);
-    printf("%d\n", n_steps);
-    printf("%d\n", dt);
-
-    double *mass = (double*) malloc(n * sizeof(double));
-    int *pos_x = (int*) malloc(n * sizeof(int));
-    int *pos_y = (int*) malloc(n * sizeof(int));
-    double *vel_x = (double*) malloc(n * sizeof(double));
-    double *vel_y = (double*) malloc(n * sizeof(double));
+    Body *bodies = (Body*) malloc(n * sizeof(Body));
 
     // Verifica se a memória foi alocada corretamente:
-    if(mass == NULL || pos_x == NULL || pos_y == NULL || vel_x == NULL || vel_y == NULL) {
+    if(bodies == NULL) {
         printf("A memória não foi alocada corretamente!\n");
         fclose(input);
         exit(1);
@@ -47,19 +121,29 @@ int main(int argc, char *argv[]) {
 
     for(int i = 0; i < n; i++) {
         // Verifica se os parâmetros da simulação são válidos:
-        if(fscanf(input, "%lf %d %d %lf %lf", &mass[i], &pos_x[i], &pos_y[i], &vel_x[i], &vel_y[i]) != 5) {
+        if(fscanf(input, "%lf %lf %lf %lf %lf", &bodies[i].mass, &bodies[i].pos_x, &bodies[i].pos_y, &bodies[i].vel_x, &bodies[i].vel_y) != 5) {
             printf("Os parâmetros da simulação são inválidos!\n");
+            free(bodies);
             fclose(input);
             exit(1);
         }
-        printf("%lf %d %d %lf %lf\n", mass[i], pos_x[i], pos_y[i], vel_x[i], vel_y[i]);
     }
 
-    free(mass);
-    free(pos_x);
-    free(pos_y);
-    free(vel_x);
-    free(vel_y);
+    n_body_problem(n, n_steps, dt, bodies);
+
+    FILE *output = fopen("output.txt", "w");
+
+    // Verifica se o arquivo de saída foi criado corretamente:
+    if(output == NULL) {
+        printf("Ocorreu um erro ao criar o arquivo de saída!\n");
+        free(bodies);
+        fclose(input);
+        exit(1);
+    }
+
+    save_output(output, n, n_steps, dt, bodies);
+
+    free(bodies);
 
     fclose(input);
 
