@@ -25,6 +25,11 @@ void calculate_forces(int n, Body *bodies, double *fx, double *fy) {
                 
                 double r = sqrt((dx * dx) + (dy * dy));
                 
+                // Ignora se o valor de r for 0.0:
+                if(r == 0.0) {
+                    continue;
+                }
+
                 double f = (G * bodies[i].mass * bodies[j].mass) / (r * r);
                 fx[i] += f * (dx / r);
                 fy[i] += f * (dy / r);
@@ -50,7 +55,7 @@ void update_positions(int n, Body *bodies, double dt) {
     }
 }
 
-void n_body_problem(int n, int n_steps, int dt, Body *bodies) {
+void n_body_problem(int n, int n_steps, double dt, Body *bodies) {
     double *fx = (double*) malloc(n * sizeof(double));
     double *fy = (double*) malloc(n * sizeof(double));
 
